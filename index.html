@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Client-Side Sensor &amp; Fingerprint Privacy Guard — Sandbox</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header & Controls -->
+    <header class="topbar">
+      <div class="brand">
+        <h1>Client-Side Sensor &amp; Fingerprint Privacy Guard</h1>
+        <p class="subtitle">Interactive telemetry leakage demo, client-side perturbation, &amp; privacy-vs-UX analyzer</p>
+      </div>
+      <div class="status-badges">
+        <span id="guardSourceBadge" class="badge badge-local">Guard: Sandbox Engine</span>
+        <span id="seedBadge" class="badge badge-mono">Seed: 0x00000000</span>
+      </div>
+    </header>
+    <section class="toolbar">
+      <div class="toolbar-group">
+        <span class="toolbar-label">Protection Level</span>
+        <div class="segmented" id="levelSelector" role="group" aria-label="Protection level">
+          <button type="button" class="seg-btn" data-level="off">Off</button>
+          <button type="button" class="seg-btn" data-level="light">Light</button>
+          <button type="button" class="seg-btn active" data-level="balanced">Balanced</button>
+          <button type="button" class="seg-btn" data-level="strict">Strict</button>
+        </div>
+      </div>
+
+      <div class="toolbar-group">
+        <label class="toggle-chip">
+          <input type="checkbox" id="simMotionToggle" checked />
+          <span>Simulate Desktop Motion</span>
+        </label>
+        <button type="button" id="rotateSeedBtn" class="btn">Rotate Seed</button>
+      </div>
+
+      <div class="toolbar-group">
+        <button type="button" id="loadSampleBtn" class="btn btn-primary">Load Sample Trace</button>
+        <label class="btn file-btn">
+          Import JSON
+          <input type="file" id="importTraceInput" accept=".json,application/json" hidden />
+        </label>
+        <button type="button" id="exportTraceBtn" class="btn">Export JSON</button>
+        <button type="button" id="playPauseBtn" class="btn" disabled>Play</button>
+      </div>
+    </section>
+    <!-- Main 2-Column Workspace -->
+    <main class="dashboard">
+      <!-- Left Column: Interactive Gaze/Pointer Arena + Before/After -->
+      <section class="panel arena-panel">
+        <div class="panel-header">
+          <div>
+            <h2>Interactive Gaze / Pointer &amp; Target Arena</h2>
+            <p class="panel-hint">Move pointer across zones or replay a JSON trace. Cyan = Raw, Amber = Protected, Dashed Red = Attacker Guess.</p>
+          </div>
+          <div class="legend">
+            <span class="legend-item"><i class="dot dot-raw"></i>Raw</span>
+            <span class="legend-item"><i class="dot dot-prot"></i>Protected</span>
+            <span class="legend-item"><i class="dot dot-guess"></i>Inferred</span>
+          </div>
+        </div>
+
+        <div class="arena-wrapper" id="arena">
+          <div class="targets-grid" id="targetsGrid">
+            <div class="target-zone" data-target="auth">
+              <span class="zone-tag">ZONE A</span>
+              <strong>Auth / Login</strong>
+              <span class="zone-sub">Credentials &amp; MFA</span>
+            </div>
+            <div class="target-zone" data-target="health">
+              <span class="zone-tag">ZONE B</span>
+              <strong>Health Portal</strong>
+              <span class="zone-sub">Medical Records</span>
+            </div>
+            <div class="target-zone" data-target="finance">
+              <span class="zone-tag">ZONE C</span>
+              <strong>Financial</strong>
+              <span class="zone-sub">Account Balance</span>
+            </div>
+            <div class="target-zone" data-target="search">
+              <span class="zone-tag">ZONE D</span>
+              <strong>Search Query</strong>
+              <span class="zone-sub">Private Lookup</span>
+            </div>
+            <div class="target-zone" data-target="ad">
+              <span class="zone-tag">ZONE E</span>
+              <strong>Ad Banner</strong>
+              <span class="zone-sub">3rd-Party Ad Frame</span>
+            </div>
+            <div class="target-zone" data-target="settings">
+              <span class="zone-tag">ZONE F</span>
+              <strong>Settings</strong>
+              <span class="zone-sub">Privacy Controls</span>
+            </div>
+          </div>
+          <canvas id="overlayCanvas"></canvas>
+        </div>
+         <!-- Before vs After Strip -->
+        <div class="before-after-grid">
+          <div class="ba-card">
+            <div class="ba-title">Pointer / Gaze (Before → After)</div>
+            <div class="ba-values">
+              <div><span class="tag-raw">RAW</span> <code id="rawPointerVal">—</code></div>
+              <div><span class="tag-prot">PROT</span> <code id="protPointerVal">—</code></div>
+            </div>
+            <div class="ba-meta">Spatial Δ: <strong id="spatialDeltaVal">0.0 px</strong> · Grid: <strong id="gridMetaVal">16 px</strong></div>
+          </div>
+
+          <div class="ba-card">
+            <div class="ba-title">Motion Accel m/s² (Before → After)</div>
+            <div class="ba-values">
+              <div><span class="tag-raw">RAW</span> <code id="rawMotionVal">—</code></div>
+              <div><span class="tag-prot">PROT</span> <code id="protMotionVal">—</code></div>
+            </div>
+            <div class="ba-meta">Rounding: <strong id="motionMetaVal">1 dec</strong> · Source: <strong id="motionSourceVal">Simulated</strong></div>
+          </div>
+
+          <div class="ba-card">
+            <div class="ba-title">Orientation ° (Before → After)</div>
+            <div class="ba-values">
+              <div><span class="tag-raw">RAW</span> <code id="rawOrientVal">—</code></div>
+              <div><span class="tag-prot">PROT</span> <code id="protOrientVal">—</code></div>
+            </div>
+            <div class="ba-meta">Rate Limiter: <strong id="rateMetaVal">0% dropped</strong> (<span id="hzVal">0 Hz</span>)</div>
+          </div>
+        </div>
+      </section>
+       <!-- Right Column: Trade-off, Attacker Inference, Fingerprint & JSON -->
+      <aside class="side-column">
+        <!-- Privacy vs UX Trade-off -->
+        <section class="panel">
+          <div class="panel-header compact">
+            <h2>Privacy vs. UX Trade-Off</h2>
+            <span class="ux-latency" id="uxLatencyVal">Latency: 0.0 ms</span>
+          </div>
+
+          <div class="meter-block">
+            <div class="meter-row">
+              <span>Privacy Leakage Risk <small>(lower is safer)</small></span>
+              <strong id="leakageScoreVal">0%</strong>
+            </div>
+            <div class="meter-track">
+              <div class="meter-fill meter-risk" id="leakageBar" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div class="meter-block">
+            <div class="meter-row">
+              <span>Application Utility / UX Smoothness <small>(higher is better)</small></span>
+              <strong id="utilityScoreVal">100%</strong>
+            </div>
+            <div class="meter-track">
+              <div class="meter-fill meter-utility" id="utilityBar" style="width: 100%"></div>
+            </div>
+          </div>
+
+          <div class="mini-stats">
+            <div><span>Target Match Rate</span><strong id="matchRateVal">0%</strong></div>
+            <div><span>Effective Stream</span><strong id="effectiveHzVal">0 Hz</strong></div>
+            <div><span>Frame Budget</span><strong id="frameTimeVal">0.0 ms</strong></div>
+          </div>
+        </section>
+         <!-- Simulated Side-Channel Attacker -->
+        <section class="panel">
+          <div class="panel-header compact">
+            <h2>Simulated Side-Channel Attacker</h2>
+            <button type="button" id="probeFpBtn" class="btn btn-sm">Probe Fingerprint</button>
+          </div>
+
+          <div class="attacker-grid">
+            <div class="kv">
+              <span>True Target</span>
+              <strong id="trueTargetVal">None</strong>
+            </div>
+            <div class="kv">
+              <span>Attacker Guess</span>
+              <strong id="inferredTargetVal">None</strong>
+            </div>
+            <div class="kv">
+              <span>Inference Confidence</span>
+              <strong id="inferenceConfVal">0%</strong>
+            </div>
+            <div class="kv">
+              <span>Motion State</span>
+              <strong id="motionInferenceVal">Idle</strong>
+            </div>
+          </div>
+           <div class="fp-box">
+            <div class="fp-row">
+              <span>Canvas 2D Hash</span>
+              <code id="fpCanvasHash">—</code>
+            </div>
+            <div class="fp-row">
+              <span>Hardware Telemetry</span>
+              <code id="fpHardware">—</code>
+            </div>
+            <canvas id="fpProbeCanvas" width="220" height="36" hidden></canvas>
+          </div>
+        </section>
+
+        <!-- Live JSON Telemetry & Event Log -->
+        <section class="panel telemetry-panel">
+          <div class="panel-header compact">
+            <div class="tab-bar">
+              <button type="button" class="tab-btn active" data-tab="json">Live JSON Telemetry</button>
+              <button type="button" class="tab-btn" data-tab="log">Event Log</button>
+            </div>
+            <button type="button" id="clearLogBtn" class="btn btn-sm">Clear Log</button>
+          </div>
+          <pre id="jsonTelemetry" class="code-box"></pre>
+          <div id="eventLog" class="log-box hidden"></div>
+        </section>
+      </aside>
+    </main>
+  </div>
+  <script src="tracker.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

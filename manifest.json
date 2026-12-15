@@ -1,0 +1,29 @@
+{
+    "manifest_version": 3,
+  "name": "Client-Side Sensor & Fingerprint Privacy Guard",
+  "version": "1.0.0",
+  "description": "Demonstrates and mitigates client-side privacy leakage across pointer/gaze, motion/orientation sensors, and canvas/hardware telemetry.",
+  "permissions": [
+    "storage",
+    "activeTab"
+  ],
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_title": "Privacy Guard"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_start",
+      "world": "ISOLATED"
+    },
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    }
+  ]
+
+}
